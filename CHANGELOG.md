@@ -2,12 +2,78 @@
 
 All notable changes to Nitrous are documented here. The GitHub release for a version is published from the matching section of this file.
 
+## 0.20.0 - 2026-12-02
+
+### Per app
+
+- **App Boost is now Per app mode, and the card asks what it should apply.** Two drop-downs sit above the app list - a power mode and a fan mode (Auto, Max or Custom) - with an On/Off dot pair for CoolBoost beside them. The power mode is one of the machine's own four (Turbo only where the firmware offers it) and starts on Turbo, or Performance where Turbo is not; the fan mode starts on Auto and the dot starts on. All three are written when the picked app opens and handed back when it closes, and a value you change during the run is left where you put it. The tray applies them, so this keeps working with the dashboard closed.
+- **The CPU switch is now Per app PL.** Same card, same sliders, same register, same stock pair - renamed to match its sibling and to say what it is: the PL1 / PL2 pair a picked app gets while it is open.
+- **Neither switch walks the process list any more.** Both used to enumerate every running process on every two-second engine tick, all day, for a list that changes twice an evening. The tray now reads the running processes once at startup and follows Windows' own start and stop notifications from there (`Win32_ProcessStartTrace` / `Win32_ProcessStopTrace`), so asking "is the game open" is a dictionary lookup. If those notifications cannot be opened on a machine whose WMI is damaged or locked down, the old per-tick read is kept as the fallback and the log says which one is in force.
+
+### Window
+
+- **The dashboard can no longer be blown up to the whole screen.** It is borderless, which on Windows still leaves the standard resize frame in place, so Win+Up, a drag to the top edge or another tool asking the window to maximise could stretch the panel and its cards across the display. The window now offers minimise only and gives up resizing entirely, and a maximise request that still arrives is put straight back to the fixed panel size. Nothing else about the window, its position memory or its pinning moved.
+
+### GPU page
+
+- **The GPU card reads like a graphics card now.** Name, model generation and a live `P0 · awake` line on top; core and memory clocks as the two big numbers the card is judged by; power draw with the enforced cap beside it, a graph of the last two, five or fifteen minutes (the chips on the card pick the window) with the cap dashed across it, so the gap between the line and the cap is visible at a glance; then load, VRAM and temperature in one row; and two footer lines naming what the driver reports - enforced and maximum watts, the thermal target, and whether anything is capping the clock right now.
+- **NVML grew two reads to back those lines**: the slowdown temperature threshold and the current clocks-throttle bitmask. Both are secondary detail - a driver that does not report them still shows clocks, load and temperature - and the idle bit is masked off, because "nothing to do right now" is not a clock cap. Temperature is shown in the unit picked in settings, as everywhere else.
+
+### CoolBoost
+
+- **CoolBoost is a booster for Auto, with a real trigger and a real release.** It waits for heat: CPU at 70 C or GPU at 65 C engages it, with both sensors averaged over the last three polls first so a single glitched degree cannot spin the fans, and the 5 C hysteresis (CPU 65 C, GPU 60 C) plus a six-second minimum hold is the heat release. On this chip, which idles at 72-73 C, that alone was a latch that never let go, so a rest ends it too: a five-degree drop from the boost's own peak while the CPU is idle, or a minute of CPU load averaging at or under 20 %. A release on load needs thirty seconds of real work before it may re-engage, and the log line says which condition ended a boost.
+- **It boosts both fans, over the Auto curve.** The curve is read five degrees ahead so its ramp-up points arrive sooner, and the target gets up to 10 % more on the CPU fan and 9 % on the GPU fan - half at the trigger, all of it ten degrees later - each clamped to the fan's own bounds. Below the trigger the firmware keeps the fans, so idle is exactly as quiet as Auto always was; nothing here touches a power limit or a clock, and it is not a full-speed lock (that is Max).
+- **Max and Custom are left alone.** The boost only modifies Auto; switching to Max or onto your own curve pauses it and keeps the setting. Per app mode's own CoolBoost still rides whatever fan mode its card picked, as before.
+- **The card says what it is doing, and keeps the description in the tooltip.** Under COOLBOOST a dot and a line show Armed, Boosting, Overridden or Inactive; the longer description - about 10 % CPU and 9 % GPU more fan under heavy thermal load to reduce heat buildup and prevent thermal throttling - is only in the toggle's tooltip.
+
+### Setup
+
+- **CoolBoost Calibration moved to the Setup tab.** The sweep is a two-minute, hands-off run rather than something to reach for while watching temperatures, so it now sits under a COOLING heading on Setup, between the power cards and SYSTEM. Same button, same verdict line, same command and tray handover; the fans card on the dashboard no longer carries it.
+
+### Readings
+
+- **The CPU temperature no longer blinks 80 then 90 for one sample.** The package sensor is read every two seconds and occasionally answers a value the chip cannot have reached in that time - a glitch, not heat - and because the cards, the OSD and the fan curve all believe that one number, a bad sample showed up as a spike on the dashboard. A reading that jumps more than 8 C from the one before it is now held back for a single poll: if the next read agrees it was real and is shown, and if it does not the glitch never reaches the screen. It only ever delays a value by one sample, and it never invents one.
+
+### Sound and display
+
+**Acer TrueHarmony and per-monitor refresh control**, ported from upstream. Nothing else from that upstream release was taken, so the fork's own appearance, lighting, cooling and fan work is its own.
+
+- **TrueHarmony, on the output that is actually in use.** The DTS APO4 preset is a control on the dashboard: Off, Music, Voice, Movies, Strategy, RPG, Shooter, Custom Audio and Automatic. It drives the DTS controller's own COM interface, keeps the output suffix (built-in speakers, headphones, external) so a preset never moves between outputs, and reads the mode back, so a preset DTS refused is never claimed. When Windows is playing somewhere DTS cannot reach - Bluetooth, HDMI or a virtual device - the card names that device instead of looking broken.
+- **Automatic.** The DTS:X Ultra content mode is offered too. It is not a mode object: the APO's operating-mode control carries `APO4-Automatic`, and selecting it cycles the endpoint's APO switch once so the change is applied the same way a manual preset is.
+- **The preset names match DTS:X Ultra and NitroSense**: Automatic, Music, Voice, Movies, Strategy, RPG, Shooter, Custom Audio.
+- **A refresh rate per monitor.** With more than one display attached, a Monitor selector appears above the refresh list and every display keeps its own rate: the chosen rate on AC and 60 Hz on battery in Auto, or the chosen rate on both in Fixed. Rates are re-applied when a monitor is attached or the layout changes, and a monitor Nitrous has never configured keeps Windows' mode.
+- **The list matches Windows.** Nitrous keeps the rates the monitor declares in its EDID - base and CTA detailed timings plus the DisplayID timings laptop panels use for their fast modes - and the rate it is running now, instead of every mode the driver can synthesize. The built-in panel now lists 60/120/180 Hz rather than 48/60/75/100/120/180. Rates a display has run at stay offered.
+- **Monitors have names.** The selector shows the monitor's own EDID name ("27G64", "NE160QDM-NYL") instead of only the adapter.
+- **This build names itself 0.20.0**, and the clean source folder is refreshed as `Nitrous-0.20.0-source`, replacing `Nitrous-1.17.4-source`.
+
+## 1.17.4 - 2026-12-01
+
+### Fixes
+
+- **App boost sounds like CoolBoost now, instead of like Max.** Its fan side was a flat 8 % on top of the peak mode's own curve, and that curve is already at 95 % by 80 C, so a game sitting there asked for 103 % and got the whole fan - every launch sounded maxed rather than boosted. 1.17.3 shortened that step with a 90 % lid, which kept the fans at the top of their range. The fan side is now the CoolBoost switch one step louder: the same per-fan arithmetic, the same RPM-priced points, the same calibrated knee and the same 90 % lid, with App Boost's own allowance - 4 points at the 62 C trigger, at most 7 by 84 C - so it is clearly heard over the user's own setting and never the reason the machine sounds maxed. A fan the curve already runs above a lid keeps the speed the curve asked for instead of being pulled down to it, and the ceiling is not lifted by temperature any more: at that point the curve is doing the work by itself.
+- **CPU and GPU fans are each priced on their own sensor and their own curve.** One headroom figure, taken from the hotter side and the louder of the two bases, was added to both fans, so a warm CPU made the GPU fan louder for heat it was not carrying. Both switches now ask each fan for its own points, from its own temperature at its own curve's speed.
+- **CoolBoost does something on the curves people actually run.** Its extra was faded out by a percent taper that reached nothing at the noise line, and the knee cap then held the result at the calibrated knee - 35 % on this machine - so above the knee the switch could only ever add its single cheap point, and on Performance and Turbo there was almost nothing to hear. The taper is gone: under the noise line every earned point is spent, and past it a point is spent while it still costs little RPM. The knee now only stops a boost that would push a fan from below the knee to above it; a curve already running louder than the knee is the user's own choice and keeps its points.
+- **This build names itself 1.17.4**, and the clean source folder is refreshed as `Nitrous-1.17.4-source`, replacing `Nitrous-1.17.3-source`.
+
+## 1.17.3 - 2026-11-28
+
+### Fixes
+
+- **App boost no longer pins the fans at full speed on launch.** It added a flat 8 % on top of the peak mode's own curve, and that curve is already at 95 % by 80 C, so a game sitting there asked for 103 % and got 100 - every launch sounded maxed rather than loud. The headroom now stops at a 90 % ceiling while the machine is merely warm, and is uncapped only from 90 C, where the ramp has stopped easing and the fan is there for the chip instead of for comfort. Still per fan, still clearly louder than the user's own setting, just never the whole fan.
+- **CPU boost engages on the pair the register is actually holding.** It refused with `no limits of your own are saved to hand back` whenever the last APPLY had been cleared - pressing RESTORE on the power limits card does exactly that - even though MSR 0x610 held a perfectly good pair. The pair to hand back is now read from the register, with the last APPLY kept as the fallback, so a RESTORE, another tool's pair, or a boost pair the register already holds no longer blocks the switch. A pair already in force counts as applied rather than declined, and the card names the watts instead of always saying `stock`.
+- **One log line per app run, not per tick.** A boost that could not engage - PawnIO missing, ThrottleStop holding the register, nothing to hand back - wrote the same sentence every two seconds for the whole match. It is written once for that app now; the next app, or the same one relaunched, gets a fresh attempt.
+- **This build names itself 1.17.3**, and the clean source folder is refreshed as `Nitrous-1.17.3-source`, replacing `Nitrous-1.17.2-source`.
+
 ## 1.17.2 - 2026-11-28
 
 ### Appearance
 
 - **Window opacity now fades against the desktop instead of against black.** The dashboard was a non-layered window, so WPF's `Opacity` blended its content towards the window's black surface - 60% simply made Nitrous darker, with nothing showing through. The window is now layered (`AllowsTransparency`), so the same slider gives real translucency: the desktop reads through the whole window at the chosen strength while the cards stay a step brighter than the backdrop. The `WindowChrome` set-up and the `DWMWA_BORDER_COLOR` call that existed to hide the frame of a non-layered window are gone - a layered window has no frame.
 - **This build names itself 1.17.2**, and the clean source folder is refreshed as `Nitrous-1.17.2-source`, replacing `Nitrous-1.17.1-source`.
+
+### Documentation
+
+- **CPU boost is written up as the battery fix it is.** Tight caps all day are what keeps the machine cool, quiet and off the charger; those same caps are what would cost frames in a game, so a picked app lifts `PL1` / `PL2` straight to the machine's own stock pair in MSR `0x610` - 55 W sustained / 115 W burst on an ANV15-52, decoded from the value the register held before Nitrous ever wrote it - and your own limits snap back the moment it closes. No reboot, no kernel driver, no per-game profiles, the clamp bit and the rest of the register untouched, and the tray keeps the watch with the dashboard closed. It is now its own README entry, `CPU Boost - Variable PL Limits`, with a four-step how-to and the ThrottleStop warning, instead of being folded into App boost, which no longer touches the register.
 
 ## 1.17.1 - 2026-11-28
 
