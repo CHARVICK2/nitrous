@@ -2,6 +2,74 @@
 
 All notable changes to Nitrous are documented here. The GitHub release for a version is published from the matching section of this file.
 
+## 0.24.0 - 2026-12-21
+
+### Power limits
+
+- **PL2 updates while the slider moves.** The PL2 readout did not refresh when the wattage changed, so dragging the PL2 slider left the number stale; changing the value now raises the text update immediately, matching PL1.
+
+### Whisper Mode
+
+- **Whisper Mode stays in step with the power mode.** The tray and dashboard run as separate processes, and a per-process cache could skip releasing the NVIDIA driver request, leaving `WhisperActive` stuck on and the indicator showing on every mode. Releasing or requesting now also checks the saved state, and the dashboard only shows the indicator when the active mode is Quiet or Eco and the flag is on.
+
+### Scrolling
+
+- **Every wheel scroll eases.** The smooth-scroll handler no longer falls back to the stock 48 px snap over text boxes (the LIGHT page's hotkey and hex fields sit in its lower half): it walks past non-scrolling inner text-box and combo-box scroll viewers to the page's own, ignores layout-driven ScrollChanged events that used to cancel the glide, and re-clamps its target to the live scrollable range each frame. With Visual Animations off a wheel notch snaps straight to its target instead of easing.
+
+### Appearance
+
+- **Selected action buttons fill with a soft fog bloom from the click point.** The underline is removed. A soft-edged radial accent wash blooms out from where the mouse clicked behind the button face, clipped inside its rounded corners, so there is no enlarging rectangle or box outline; it settles into a uniform 16% accent fill while the selected border becomes full-strength accent so it pops against the softer inner surface. Hover no longer shifts the button by a pixel or adds a blurred glow box around the selected tile.
+- **Visual Animations switch.** Setup -> Appearance has a `Visual Animations` toggle (saved as `VisualAnimations`, on by default). Turning it off disables every animation in the app without a restart: smooth wheel scrolling snaps straight to the target, hover, press, toggle, checkbox, radio and nav motion jump to their final state, the action fog fill appears instantly, page fades and chart motion are cancelled, dropdown popups do not slide and the tray toast skips its fade and slide.
+- **In-app dashboard wallpaper.** Setup -> Wallpaper lets you choose a PNG, JPG, BMP or GIF stored inside Nitrous's own data folder (`%LOCALAPPDATA%\Nitrous\wallpapers`) and paints it behind the dashboard, with translucent card surfaces so it shows through; REMOVE clears it. The Windows wallpaper is never read or changed.
+- **Encoding damage repaired.** Corrupted separators and dashes in the dashboard title, monitor list, sound/display tooltips and diagnostics text, and the curve editor's close glyph, now render correctly.
+- **Tab hover wiggle and SETUP cog roll.** Hovering **DASH / SILICON / LIGHT / SCENES** plays a short one-shot Argus-style pop with a slight rotation wiggle (320 ms) and settles back to rest instead of staying zoomed at 1.12x; hovering **SETUP** rolls its cogwheel a full turn instead. Visual Animations off leaves the tabs still.
+- **Page swipe transitions.** Switching pages slides the new page in from the side it came from (200 ms ease-out) and sweeps the header accent rule left to right (220 ms); both are one-shot compositor animations and snap when Visual Animations is off.
+
+### Graphs
+
+- **Argus-style live graphs.** The main temperature graph and the GPU power and CPU load graphs on SILICON are taller and zoomed with thicker lines and a soft translucent fill. Every graph slides smoothly across its full width with no fade: each series keeps one extra sample just past the left edge and glides the whole history left by one two-second step, so history leaves the left edge exactly as smoothly as new samples enter on the right, with no cut or jump when the history fills. CPU load gets a causal 0.35 EMA pass before the curve is drawn so its noisy two-second samples stay smooth without older points shifting while the chart glides. Hovering any graph shows a vertical rule, a dot on each line and a readout with the sample's clock time, relative age and temperature, watts or usage at the pointer, and follows the curve during the glide. With Visual Animations off the curves are straight, jagged segments with no fill and no glide.
+
+### Fan curve window
+
+- **Pinned beside the dashboard.** The curve editor has a `PIN ON` / `PIN OFF` button in its top-right corner (saved as `FanCurvePinned`, on by default). While pinned the title bar cannot drag it and it follows the dashboard's moves and resizes, snapping to the left, or right when the left side has no room; unpinning frees it again.
+- **Saving respects Enable curve override.** Pressing Save & Apply no longer turns the override switch back on: the saved value of the switch is kept, while saving still selects the custom fan profile.
+
+### Stats box
+
+- **Leaner redraws.** The overlay keeps its token list, measurement widths, signature builder, pill path and fill brushes between samples instead of rebuilding them each tick, and the screen's work area is part of the repaint key so taskbar or resolution changes still move the pill even when no reading changed.
+- **DirectX FPS over ETW.** Setup -> STATS OVERLAY adds **FPS**, **1% lows**, **Min FPS**, **Average FPS**, **Max FPS**, **0.1% lows** and **Frametime**, captured directly from Windows Event Tracing for the foreground app's DirectX 9/11/12 present-start events (Microsoft-Windows-D3D9 and Microsoft-Windows-DXGI). No RTSS, no injected DLL, no global hooks and no polling loop: the real-time ETW session exists only while the box is visible with an FPS row enabled, frames are timestamped with QPC and pushed from the ETW consumer callback at up to 10 Hz independent of the sensor refresh interval, and the foreground process is checked from the callback on a short throttle (no WinEvent hook) so switching to or away from a game updates immediately. Saved field choices from before this build get the new FPS rows enabled once.
+- **Only enabled sensors are read.** The sampler skips the EC, NVML, RAM and MSR reads whose values are switched off, and the overlay still samples only on its chosen interval while visible; with only FPS rows enabled no sensor timer runs at all.
+- **No anti-cheat surface added.** The overlay uses standard Windows ETW tracing and a layered click-through window; it does not inject DLLs, open other processes, read process memory or install global hooks.
+
+### Dashboard and Setup
+
+- **The Nitrous hero card appears only on DASH.** Removed the duplicate version banner from SETUP, GPU, CPU and LIGHT; DASH keeps the version and tagline card.
+- **CoolBoost calibration removed.** Setup no longer shows the COOLING calibration card and toggling CoolBoost Auto on never starts a sweep. Software CoolBoost keeps its fixed 45% / 4,900 RPM noise line and 90% ceiling, and the old `CoolBoostKneePercent`, `CoolBoostCalibrationRpmCurve` and `CoolBoostCalibrationSummary` keys are deleted at engine start.
+
+### Scenes
+
+- **Tray quick choices.** Right-clicking the tray icon now has **Power Mode** and **Fan Mode** submenus with the active choice checked; power modes follow the AC/battery allowed list, fan modes offer Auto, Max and Custom (disabled while Eco locks fans), and picking one applies it with the same OSD and saved settings as the hotkeys.
+- **Scenes are full bundles.** The editor now supports leaving the power mode or fan mode unchanged and adds optional CoolBoost, CPU boost mode, CPU power limits with clamp on/off (PL1/PL2 watts on Intel; PPT watts, EDC and TDC amps on AMD), GPU core/memory offsets, and a DTS TrueHarmony audio preset. New scenes default to Balanced + Auto fans with the optional parts off.
+- **The tray applies every part.** Scene apply now runs CPU boost and power-limit writes (respecting the POWER LIMITS master switch and the saved clamp choice), saves and applies GPU offsets only when Nitrous manages GPU clocks and without waking a sleeping dGPU, switches the audio preset, then still applies power mode, CoolBoost and fans with the existing ramp resets. `CpuPlClamp` is saved per scene and shown in its summary; the unused GPU thermal/clock fields no longer appear in summaries or diagnostics claims.
+
+### Cooling
+
+- **Best Fan-Curve Finder removed.** The `FIND BEST CURVE` and `BEST AUTO CURVE` buttons, the sweep code and its fan lease are gone; the curve editor keeps its manual waypoints, Reset to Defaults and Save & Apply.
+- **Animated fan rotors.** The FANS area draws a GPU fan in a rounded-square housing and a CPU fan in a hemispherical dome housing (both with a small side tab and no screw-hole cage), each with a circular shroud ring, seven swept blades and a hub, labelled with its measured EC RPM. The CPU fan is drawn in the accent colour and the GPU fan in grey. The outer covers stay still and only the inner blades rotate. The rotors are integrated per rendered frame on `CompositionTarget.Rendering`, so they run at the display's refresh rate (up to 240 Hz) with no timer; the displayed RPM eases toward each new telemetry reading so speed changes ramp smoothly, the spin is proportional to the real RPM (3000 RPM reads as one turn per second so the motion stays readable instead of strobing), and ring and blade brightness rise with speed. A zero reading spins the rotor down smoothly and stops it, the loop pauses while the dashboard is hidden or minimized, and Visual Animations off resets the rotors to rest. Auto, Max and Custom sit below the rotors, and the Custom card keeps the CPU and GPU % sliders, UNIFIED and the FAN CURVE button.
+- **Dashboard stays put on focus loss.** The dashboard no longer minimizes itself to the tray when another window takes focus; it only closes to the tray when its close button is pressed.
+
+### Silicon
+
+- **CPU telemetry table.** The CPU side of SILICON now mirrors the GPU card: processor name, threads/vendor state, architecture badge, temperature and fan speed, CPU load with a 60-second usage graph, and family/model/status lines. It reads the existing Acer EC and Windows CPU-time samples, never wakes the dGPU, and updates in both Celsius and Fahrenheit. The processor name wraps to show the full CPU name instead of trimming it with an ellipsis.
+
+### Startup
+
+- **No silent scheduled-task rewrite at launch.** The tray no longer re-points the existing `Nitrous` logon task at the running executable every time it starts, which antivirus behavior heuristics could flag as persistence (`Behavior:Win32/Persistence.A!ml`). The startup task is only created, updated or removed when the `Start with Windows` toggle is used, and moving the exe no longer changes the task in the background.
+
+### Build
+
+- **This build names itself 0.24.0**, and the clean source folder is refreshed as `Nitrous-0.24.0-source`. The DirectX FPS capture uses only the built-in Windows ETW APIs - no package was added.
+
 ## 0.23.0 - 2026-12-20
 
 ### Stats box
@@ -18,6 +86,10 @@ All notable changes to Nitrous are documented here. The GitHub release for a ver
 - **CPU and GPU share one SILICON tab, and SCENES joins the rail.** The bottom rail is now DASH, SILICON, LIGHT, SCENES and SETUP. The CPU and GPU pages each start with an in-page CPU / GPU selector built from the existing action buttons; the page interiors are unchanged. SILICON remembers whichever of CPU or GPU was last open, and switching still keeps NVML GPU polling scoped to the GPU page while the dashboard is visible.
 - **The open tab highlights only its icon and label.** The full-tile tint and the accent underline are gone; the active tab's icon and text take the accent colour while the button background stays transparent.
 - **The nav icons answer the pointer with a short zoom.** Hovering a rail tab scales its icon and label to 1.12x over 110 ms and back over 140 ms with an ease-out curve, using a WPF compositor transform with no timer or per-frame redraw. The page fade-in also stays on the compositor, so animation cost does not grow with the display refresh rate.
+- **Corners apply app-wide.** The **Corners** choice (Rounded, Soft or Square) now publishes shared radius resources used by the outer window frame and its clipped content, cards, inputs, toggles, buttons, dynamic colour swatches and scene cards, the fan-curve editor and any authored-square surfaces the runtime walker finds - including the LIGHT page without editing its frozen XAML. Square restores every square surface to zero; the choice is still saved as `CornerStyle`.
+- **Controls answer with subtle motion.** Buttons, toggles, checkboxes, radio dots, navigation tabs, dropdowns, swatches and the title-bar coffee, pin and close controls use short ease-out WPF transform/opacity animations (60-160 ms) for hover, press and checked changes, while the existing slider thumb and nav-label animations stay as they were. Nothing runs while idle.
+- **The dashboard always opens in the work-area corner.** Like G-Helper's tray flyout, it sits 10 physical pixels from the right and bottom edge (top edge when the taskbar is on top) instead of restoring a dragged position. Opening it from the tray snaps it back to that corner, and **Reset Dashboard Position** returns it there. Old `WindowTop`/`WindowLeft` values are ignored and cleared on reset.
+- **The tray menu has rounded corners.** The tray context menu uses G-Helper's topmost menu style with DWM rounded-corner preference 3 (`DWMWCP_ROUNDSMALL`) where Windows supports it.
 
 ### Scenes
 
